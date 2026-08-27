@@ -452,7 +452,7 @@ watch(theme, () => {
   }
   .overlay-left {
     max-width: none;
-    margin: 0 16px;
+    margin: 16px 16px 0;
   }
   .overlay-right {
     border-radius: 0;
