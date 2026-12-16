@@ -20,7 +20,7 @@ DEFAULT_POINTS_LIMIT = 2000
 MAX_POINTS_LIMIT = 5000
 NYC_TZ = ZoneInfo("America/New_York")
 
-ASK_MODEL = "claude-sonnet-5"
+ASK_MODEL = "claude-sonnet-5-5"
 ASK_LIST_LIMIT = 20
 ASK_SUMMARY_LIMIT = 10
 
