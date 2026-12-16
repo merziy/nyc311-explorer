@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -21,6 +22,8 @@ MAX_POINTS_LIMIT = 5000
 NYC_TZ = ZoneInfo("America/New_York")
 
 ASK_MODEL = "claude-sonnet-5-5"
+ASK_MODEL_RESULT_TEXT_LIMIT = 160
+logger = logging.getLogger(__name__)
 ASK_LIST_LIMIT = 20
 ASK_SUMMARY_LIMIT = 10
 
@@ -133,6 +136,35 @@ def apply_complaint_type_filter(query, complaint_type: str | None):
         term = f"%{word}%"
         query = query.filter(or_(Complaint.complaint_type.ilike(term), Complaint.descriptor.ilike(term)))
     return query
+
+
+def summarize_for_model(result: dict) -> dict:
+    """Shape of a result row sent to the summary call. The full row still goes to the client."""
+    if "unique_key" not in result:
+        return result
+    text = result.get("resolution_description") or ""
+    if len(text) > ASK_MODEL_RESULT_TEXT_LIMIT:
+        text = text[:ASK_MODEL_RESULT_TEXT_LIMIT] + "..."
+    return {
+        "complaint_type": result["complaint_type"],
+        "descriptor": result["descriptor"],
+        "created_date": result["created_date"],
+        "borough": result["borough"],
+        "status": result["status"],
+        "agency": result["agency"],
+        "resolution_description": text,
+    }
+
+
+def log_usage(label: str, response) -> None:
+    usage = response.usage
+    logger.info(
+        "ask %s model=%s input_tokens=%s output_tokens=%s",
+        label,
+        response.model,
+        usage.input_tokens,
+        usage.output_tokens,
+    )
 
 
 def serialize_complaint(complaint: Complaint) -> dict:
@@ -309,6 +341,8 @@ def ask():
         )
         results = [{"complaint_type": ct, "count": c} for ct, c in rows]
 
+    log_usage("extract", extract_response)
+
     summary_response = anthropic_client.messages.create(
         model=ASK_MODEL,
         max_tokens=1024,
@@ -323,12 +357,13 @@ def ask():
                     {
                         "type": "tool_result",
                         "tool_use_id": tool_use.id,
-                        "content": json.dumps(results),
+                        "content": json.dumps([summarize_for_model(r) for r in results]),
                     }
                 ],
             },
         ],
     )
+    log_usage("summary", summary_response)
     answer = next((b.text for b in summary_response.content if b.type == "text"), "")
 
     return jsonify({"answer": answer, "filter": filter_args, "results": results, "coverage": coverage})
