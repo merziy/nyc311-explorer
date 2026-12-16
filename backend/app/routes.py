@@ -258,7 +258,7 @@ def ask():
     extract_response = anthropic_client.messages.create(
         model=ASK_MODEL,
         max_tokens=1024,
-        thinking={"type": "disabled"},
+        thinking={"type": "between_tools"},
         system=system,
         tools=[EXTRACT_FILTER_TOOL],
         tool_choice={"type": "tool", "name": "extract_complaint_filter"},
@@ -293,7 +293,7 @@ def ask():
     summary_response = anthropic_client.messages.create(
         model=ASK_MODEL,
         max_tokens=1024,
-        thinking={"type": "disabled"},
+        thinking={"type": "between_tools"},
         system=system,
         messages=[
             {"role": "user", "content": question},
