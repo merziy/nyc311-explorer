@@ -8,7 +8,7 @@ from flask import Blueprint, jsonify, request
 from sqlalchemy import func, or_
 
 from app.config import settings
-from app.extensions import limiter
+from app.extensions import db, limiter
 from app.models import Borough, Complaint
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
@@ -248,11 +248,30 @@ def ask():
         return jsonify({"error": "missing question"}), 400
 
     today = datetime.now(NYC_TZ).strftime("%Y-%m-%d")
+    earliest, latest = db.session.query(
+        func.min(Complaint.created_date), func.max(Complaint.created_date)
+    ).one()
+    if earliest is None:
+        coverage = None
+        coverage_text = "No complaint data is currently stored."
+    else:
+        coverage = {
+            "earliest": earliest.astimezone(NYC_TZ).strftime("%Y-%m-%d"),
+            "latest": latest.astimezone(NYC_TZ).strftime("%Y-%m-%d"),
+        }
+        coverage_text = (
+            f"Stored complaint data covers {coverage['earliest']} through {coverage['latest']}. "
+            "Questions about dates outside that range will return no results."
+        )
     system = (
         f"Today's date is {today}. You turn NL questions about NYC 311 complaints "
         "into a structured filter using the extract_complaint_filter tool, and "
         "then summarize the query results a backend returns to you. You never "
-        "query the database directly."
+        "query the database directly, and you cannot run additional queries or "
+        "change a date range. "
+        f"{coverage_text} "
+        "If the results are empty, say so and say the requested period may fall "
+        "outside the stored range. Do not offer to rerun other periods."
     )
 
     extract_response = anthropic_client.messages.create(
@@ -312,4 +331,4 @@ def ask():
     )
     answer = next((b.text for b in summary_response.content if b.type == "text"), "")
 
-    return jsonify({"answer": answer, "filter": filter_args, "results": results})
+    return jsonify({"answer": answer, "filter": filter_args, "results": results, "coverage": coverage})
