@@ -261,7 +261,7 @@ def ask():
         thinking={"type": "between_tools"},
         system=system,
         tools=[EXTRACT_FILTER_TOOL],
-        tool_choice={"type": "tool", "name": "extract_complaint_filter"},
+        tool_choice={"type": "auto"},
         messages=[{"role": "user", "content": question}],
     )
 
